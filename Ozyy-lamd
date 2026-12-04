@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050a09">
+<meta name="description" content="Ozyy Land — a hidden mansion in an enchanted forest, drawn in shimmering points and lines.">
+<title>Ozyy Land — The Enchanted Estate</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --gold: #d6bf8c;
+    --gold-soft: rgba(214,191,140,.72);
+    --ivory: #e9e1c9;
+    --muted: rgba(228,222,202,.58);
+    --glass: rgba(9,18,15,.78);
+    --line: rgba(220,199,151,.22);
+  }
+  * { box-sizing: border-box; }
+  html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#050a09; }
+  body { font-family: Georgia, 'Times New Roman', serif; color:var(--ivory); }
+  #scene { position:fixed; inset:0; display:block; width:100%; height:100%; touch-action:pan-y; }
+  .grain, .vignette { position:fixed; inset:0; pointer-events:none; }
+  .vignette { background:radial-gradient(ellipse at 50% 48%, transparent 34%, rgba(0,0,0,.18) 72%, rgba(0,0,0,.72) 130%); }
+  .grain { opacity:.10; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E"); mix-blend-mode:soft-light; }
+  .brand {
+    position:fixed; top:max(24px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center;
+    pointer-events:none; opacity:0; animation:rise-in 1.5s .35s ease forwards;
+    text-shadow:0 2px 22px rgba(0,0,0,.75);
+  }
+  .brand-mark { color:var(--gold); font-size:15px; line-height:1; opacity:.9; }
+  .brand-name { color:#eee7d5; font-size:clamp(15px,2vw,20px); letter-spacing:.42em; padding-left:.42em; font-weight:400; }
+  .brand-sub { color:rgba(220,205,165,.62); font:9px/1.2 Arial,sans-serif; letter-spacing:.32em; padding-left:.32em; }
+  .hint {
+    position:fixed; left:50%; bottom:max(25px, env(safe-area-inset-bottom)); transform:translateX(-50%);
+    text-align:center; white-space:nowrap; color:rgba(222,215,192,.48);
+    font:9px/1.4 Arial,sans-serif; letter-spacing:.24em; text-transform:uppercase;
+    text-shadow:0 1px 14px rgba(0,0,0,.9); pointer-events:none;
+    opacity:0; animation:rise-in 1.5s 1.05s ease forwards;
+  }
+  .music-button {
+    position:fixed; right:max(22px, env(safe-area-inset-right)); bottom:max(20px, env(safe-area-inset-bottom));
+    display:flex; align-items:center; gap:11px; min-height:48px; padding:8px 15px 8px 11px;
+    border:1px solid rgba(218,194,142,.27); border-radius:3px; color:#e8dfc5;
+    background:linear-gradient(135deg, rgba(18,34,27,.82), rgba(4,11,9,.78));
+    box-shadow:0 12px 35px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.035);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); cursor:pointer;
+    transition:border-color .3s ease, background .3s ease, transform .3s ease;
+  }
+  .music-button:hover { border-color:rgba(226,202,151,.65); transform:translateY(-2px); }
+  .music-button:focus-visible, .close-player:focus-visible, .open-youtube:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
+  .music-glyph { width:22px; height:22px; display:grid; place-items:center; color:var(--gold); }
+  .music-copy { display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+  .music-copy strong { font:10px/1 Arial,sans-serif; letter-spacing:.16em; text-transform:uppercase; font-weight:500; }
+  .music-copy small { font:9px/1 Arial,sans-serif; letter-spacing:.08em; color:rgba(228,220,196,.56); }
+  .music-button .arrow { color:rgba(224,204,158,.68); font-size:15px; margin-left:3px; transition:transform .25s ease; }
+  .music-button[aria-expanded="true"] .arrow { transform:rotate(45deg); }
+  .player-panel {
+    position:fixed; z-index:5; right:max(22px, env(safe-area-inset-right)); bottom:calc(max(20px, env(safe-area-inset-bottom)) + 62px);
+    width:min(306px, calc(100vw - 28px)); padding:13px;
+    border:1px solid rgba(218,194,142,.28); border-radius:4px;
+    background:rgba(5,12,10,.94); box-shadow:0 18px 55px rgba(0,0,0,.55);
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    opacity:0; visibility:hidden; transform:translateY(10px); transition:opacity .28s ease, transform .28s ease, visibility .28s;
+  }
+  .player-panel.open { opacity:1; visibility:visible; transform:translateY(0); }
+  .player-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
+  .track-label { display:flex; flex-direction:column; gap:4px; }
+  .track-label small { font:8px/1 Arial,sans-serif; letter-spacing:.22em; color:var(--gold-soft); text-transform:uppercase; }
+  .track-label strong { font:14px/1.1 Georgia,serif; font-weight:400; color:#eee6d1; }
+  .close-player { width:27px; height:27px; border:1px solid rgba(216,195,153,.2); border-radius:50%; background:transparent; color:#d7c9a8; font:18px/1 Arial,sans-serif; cursor:pointer; }
+  #youtube-frame { display:block; width:100%; aspect-ratio:16/9; border:0; background:#080d0b; }
+  .player-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:9px; color:rgba(226,218,194,.48); font:8px/1.3 Arial,sans-serif; letter-spacing:.08em; }
+  .open-youtube { color:rgba(224,204,158,.78); text-decoration:none; border-bottom:1px solid rgba(224,204,158,.25); padding-bottom:2px; }
+  @keyframes rise-in { from { opacity:0; transform:translate(-50%,8px); } to { opacity:1; transform:translate(-50%,0); } }
+  @media (max-width:600px) {
+    .brand { top:max(20px, env(safe-area-inset-top)); }
+    .brand-name { font-size:15px; letter-spacing:.34em; padding-left:.34em; }
+    .brand-sub { font-size:8px; }
+    .music-button { right:14px; bottom:max(14px, env(safe-area-inset-bottom)); min-height:44px; padding:7px 11px; gap:8px; }
+    .music-copy strong { font-size:9px; }
+    .music-copy small { font-size:8px; }
+    .player-panel { right:14px; bottom:calc(max(14px, env(safe-area-inset-bottom)) + 56px); }
+    .hint { bottom:calc(max(14px, env(safe-area-inset-bottom)) + 56px); left:50%; transform:translateX(-50%); width:calc(100vw - 28px); text-align:center; font-size:7px; letter-spacing:.11em; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="A glowing point-and-line illustration of an enchanted mansion surrounded by a fairytale forest"></canvas>
+<div class="vignette" aria-hidden="true"></div><div class="grain" aria-hidden="true"></div>
+<header class="brand" aria-label="Ozyy Land, the Enchanted Estate">
+  <span class="brand-mark">✧</span>
+  <span class="brand-name">OZYY LAND</span>
+  <span class="brand-sub">THE ENCHANTED ESTATE</span>
+</header>
+<div class="hint">Move gently to explore&nbsp;&nbsp; · &nbsp;&nbsp;Tap the music to listen</div>
+<button class="music-button" id="musicButton" type="button" aria-expanded="false" aria-controls="playerPanel">
+  <span class="music-glyph" aria-hidden="true">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M9 18V5l11-2v13" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="1.25"/><circle cx="17" cy="16" r="3" stroke="currentColor" stroke-width="1.25"/></svg>
+  </span>
+  <span class="music-copy"><strong>Open soundtrack</strong><small>G.E.M. · 桃花諾</small></span>
+  <span class="arrow" aria-hidden="true">↗</span>
+</button>
+<aside class="player-panel" id="playerPanel" aria-hidden="true" aria-label="G.E.M. soundtrack player">
+  <div class="player-head">
+    <div class="track-label"><small>Now playing · G.E.M.</small><strong>桃花諾 · Peach Blossom Promise</strong></div>
+    <button class="close-player" id="closePlayer" type="button" aria-label="Close music player">×</button>
+  </div>
+  <div id="youtubeMount"></div>
+  <div class="player-foot"><span>Official artist upload</span><a class="open-youtube" href="https://www.youtube.com/watch?v=SJHWJvOmpFY" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a></div>
+</aside>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  if (!ctx) return;
+
+  const TAU = Math.PI * 2;
+  const COLORS = {
+    deep:'#183b32', forest:'#254d3f', jade:'#557e69', mint:'#92b49a', mist:'#acc5ae',
+    gold:'#bca16b', gold2:'#e0c68c', ivory:'#e9ddbb', warm:'#ffd58d', moon:'#c4d4c5',
+    blue:'#668b83', shadow:'#10281f'
+  };
+  const strokes = [], nodes = [], stars = [], fireflies = [];
+  let W=0, H=0, DPR=1, unit=1, time=0, last=performance.now();
+  let px=0, py=0, tx=0, ty=0;
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let seed = 0x0A77A11D;
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const range = (a,b) => a + random()*(b-a);
+  const clamp = (v,a,b) => Math.max(a, Math.min(b,v));
+  const mix = (a,b,t) => a + (b-a)*t;
+
+  function point(x,y,z,color=COLORS.mint,r=.7,a=.5,tw=.15,glow=false) {
+    nodes.push({x,y,z,color,r,a,phase:random()*TAU,tw,glow});
+  }
+  function line(a,b,color=COLORS.jade,alpha=.6,width=.75,glow=false,spacing=.13) {
+    const len=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);
+    const count=Math.max(2,Math.ceil(len/spacing));
+    const pts=[];
+    for(let i=0;i<=count;i++){
+      const t=i/count;
+      const p={x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z,b.z,t)};
+      pts.push(p);
+      if(i===0 || i===count || i%2===0) point(p.x,p.y,p.z,color,range(.42,.85),alpha*range(.65,1),.13,glow);
+    }
+    strokes.push({pts,color,alpha,width,glow});
+  }
+  function poly(points,color=COLORS.jade,alpha=.6,width=.75,glow=false) {
+    for(let i=0;i<points.length-1;i++) line(points[i],points[i+1],color,alpha,width,glow);
+  }
+  function box(x1,y1,z1,x2,y2,z2,color=COLORS.jade,alpha=.5) {
+    const v=[
+      {x:x1,y:y1,z:z1},{x:x2,y:y1,z:z1},{x:x2,y:y2,z:z1},{x:x1,y:y2,z:z1},
+      {x:x1,y:y1,z:z2},{x:x2,y:y1,z:z2},{x:x2,y:y2,z:z2},{x:x1,y:y2,z:z2}
+    ];
+    [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([a,b])=>line(v[a],v[b],color,alpha,.78));
+  }
+  function arch(cx,base,width,height,z,color=COLORS.gold2,alpha=.75) {
+    const r=width/2, spring=base+height*.68, pts=[{x:cx-r,y:base,z},{x:cx-r,y:spring,z}];
+    for(let i=0;i<=22;i++){
+      const ang=Math.PI-(Math.PI*i/22);
+      pts.push({x:cx+Math.cos(ang)*r,y:spring+Math.sin(ang)*(height*.32),z});
+    }
+    pts.push({x:cx+r,y:spring,z},{x:cx+r,y:base,z});
+    poly(pts,color,alpha,.82,true);
+    line({x:cx,y:base+.035,z},{x:cx,y:spring+height*.3,z},color,alpha*.35,.55);
+    line({x:cx-r*.78,y:base+.13,z},{x:cx+r*.78,y:base+.13,z},color,alpha*.4,.5);
+  }
+  function gable(cx,base,width,height,z,color=COLORS.gold,alpha=.7) {
+    const l={x:cx-width/2,y:base,z}, p={x:cx,y:base+height,z:z-.045}, r={x:cx+width/2,y:base,z};
+    poly([l,p,r],color,alpha,1.0,true);
+    line(l,{x:cx-width*.31,y:base+.035,z:z-.24},color,alpha*.48,.65);
+    line(p,{x:cx,y:base+height*.82,z:z-.23},color,alpha*.48,.65);
+    line(r,{x:cx+width*.31,y:base+.035,z:z-.24},color,alpha*.48,.65);
+  }
+  function cone(cx,base,width,height,z,color=COLORS.gold2,alpha=.65) {
+    const tip={x:cx,y:base+height,z:z-.06};
+    const left={x:cx-width/2,y:base,z}, right={x:cx+width/2,y:base,z};
+    poly([left,tip,right],color,alpha,1.0,true);
+    line(left,right,color,alpha*.7,.75);
+    for(let i=1;i<5;i++){
+      const t=i/5, y=base+height*t, half=width*(1-t)*.49;
+      line({x:cx-half,y,z:z+.012},{x:cx+half,y,z:z+.012},color,alpha*.22,.48);
+    }
+  }
+
+  function buildMansion() {
+    const front=.48, back=-.42;
+    // Main keep and projecting wings
+    box(-1.30,-.88,front,1.30,.58,back,COLORS.jade,.74);
+    box(-2.12,-.84,front-.03,-1.12,.30,back,COLORS.deep,.68);
+    box(1.12,-.84,front-.03,2.12,.30,back,COLORS.deep,.68);
+    // Foundation and fine stone courses
+    line({x:-2.12,y:-.84,z:front+.035},{x:2.12,y:-.84,z:front+.035},COLORS.gold,.72,.85);
+    for(let j=0;j<3;j++) line({x:-1.28,y:-.68+j*.12,z:front+.014},{x:1.28,y:-.68+j*.12,z:front+.014},COLORS.mint,.16,.45);
+    // Main roof and side roofs
+    gable(0,.56,2.95,1.08,front,COLORS.gold2,.86);
+    gable(-1.62,.30,1.18,.55,front-.015,COLORS.jade,.74);
+    gable(1.62,.30,1.18,.55,front-.015,COLORS.jade,.74);
+    // Roof ridge, seams, and tiny roof points
+    line({x:0,y:1.64,z:front-.05},{x:0,y:1.64,z:back-.08},COLORS.gold,.57,.65);
+    for(let row=1;row<=6;row++){
+      const t=row/7, y=.56+t*.92, half=1.475*(1-t);
+      line({x:-half,y,z:front+.045},{x:half,y,z:front+.045},COLORS.gold,.22,.45);
+    }
+    // Central tall tower / clock tower
+    box(-.47,1.04,.58,.47,2.42,-.23,COLORS.mint,.78);
+    line({x:-.42,y:2.04,z:.62},{x:.42,y:2.04,z:.62},COLORS.gold2,.55,.65);
+    arch(0,1.23,.31,.59,.625,COLORS.warm,.88);
+    cone(0,2.38,1.18,.86,.59,COLORS.gold2,.9);
+    line({x:0,y:3.23,z:.48},{x:0,y:3.55,z:.42},COLORS.gold2,.9,1.1,true);
+    point(0,3.58,.42,COLORS.warm,2.4,.96,.32,true);
+    // Side turrets with little pointed roofs
+    for(const x of [-1.53,1.53]){
+      box(x-.24,.13,.62,x+.24,1.27,-.02,COLORS.pale,.72);
+      cone(x,1.24,.72,.66,.62,COLORS.gold2,.88);
+      arch(x,.32,.23,.47,.65,COLORS.warm,.88);
+      line({x:x-.29,y:.18,z:.65},{x:x+.29,y:.18,z:.65},COLORS.gold,.58,.65);
+      point(x,1.96,.55,COLORS.warm,1.6,.8,.38,true);
+    }
+    // Tall windows across the facade
+    for(const x of [-.93,-.48,.48,.93]){
+      arch(x,-.48,.22,.54,front+.055,COLORS.gold2,.86);
+      line({x,y:-.47,z:front+.06},{x,y:-.08,z:front+.06},COLORS.warm,.42,.55);
+      point(x,-.18,front+.07,COLORS.warm,1.2,.92,.42,true);
+    }
+    // Central entrance and double doors
+    arch(0,-.88,.64,1.00,front+.075,COLORS.ivory,.94);
+    line({x:0,y:-.82,z:front+.085},{x:0,y:-.08,z:front+.085},COLORS.gold2,.7,.7,true);
+    point(-.12,-.48,front+.09,COLORS.warm,.85,.9,.28,true);
+    point(.12,-.48,front+.09,COLORS.warm,.85,.9,.28,true);
+    // Balcony rail with delicate balusters
+    line({x:-.83,y:-.02,z:front+.11},{x:.83,y:-.02,z:front+.11},COLORS.gold2,.74,.8,true);
+    line({x:-.83,y:.16,z:front+.11},{x:.83,y:.16,z:front+.11},COLORS.gold,.54,.55);
+    for(let x=-.78;x<=.79;x+=.13) line({x,y:-.02,z:front+.11},{x,y:.16,z:front+.11},COLORS.pale,.38,.42);
+    // Wing windows and pilasters
+    for(const side of [-1,1]){
+      const x=side*1.63;
+      arch(x,-.43,.22,.48,front+.045,COLORS.warm,.8);
+      line({x:side*1.16,y:-.75,z:front+.045},{x:side*1.16,y:.22,z:front+.045},COLORS.gold,.34,.55);
+      line({x:side*2.03,y:-.75,z:front+.045},{x:side*2.03,y:.22,z:front+.045},COLORS.gold,.34,.55);
+      // lantern hanging beside the wing
+      line({x:side*1.98,y:-.15,z:front+.10},{x:side*1.98,y:.02,z:front+.10},COLORS.gold2,.62,.65);
+      point(side*1.98,-.20,front+.11,COLORS.warm,1.9,.94,.55,true);
+    }
+    // Front steps and landing
+    for(let i=0;i<5;i++){
+      const y=-.92-i*.105, half=.43+i*.19, z=front+.13+i*.10;
+      line({x:-half,y,z},{x:half,y,z},COLORS.gold,.48-i*.045,.65);
+      line({x:-half,y,z},{x:-half,y:y-.065,z:z+.04},COLORS.jade,.35,.52);
+      line({x:half,y,z},{x:half,y:y-.065,z:z+.04},COLORS.jade,.35,.52);
+    }
+    // Crest above the entrance
+    const crest=[];
+    for(let i=0;i<=36;i++){
+      const a=i/36*TAU; crest.push({x:Math.cos(a)*.16,y:.88+Math.sin(a)*.16,z:front+.1});
+    }
+    poly(crest,COLORS.gold2,.78,.62,true);
+    point(0,.88,front+.11,COLORS.warm,1.45,.95,.5,true);
+  }
+
+  function branch(start, angle, length, depth, color, z) {
+    const end={x:start.x+Math.sin(angle)*length,y:start.y+Math.cos(angle)*length,z};
+    line(start,end,color,.36,.64,false,.15);
+    if(depth>0){
+      branch(end,angle-range(.28,.48),length*range(.62,.78),depth-1,color,z);
+      branch(end,angle+range(.28,.48),length*range(.62,.78),depth-1,color,z);
+      if(depth>=3 && random()>.42) branch(end,angle+range(-.16,.16),length*.58,depth-2,color,z);
+    } else {
+      for(let i=0;i<5;i++) point(end.x+range(-.1,.1),end.y+range(-.05,.13),z+range(-.04,.04),COLORS.mint,range(.38,.82),range(.12,.26),.35);
+    }
+  }
+  function broadTree(x,base,z,height,width,color) {
+    const top=base+height;
+    line({x,y:base,z},{x:x+range(-.06,.06),y:top,z},color,.5,.85,false,.11);
+    for(let k=0;k<6;k++){
+      const t=.30+k*.105, y=base+height*t, spread=width*(.34+k*.105);
+      for(const s of [-1,1]){
+        const a={x,y,z}, b={x:x+s*spread,y:y+height*(.20-k*.014),z:z-.025};
+        line(a,b,color,.36,.68,false,.14);
+        for(let n=0;n<11;n++){
+          const q=random();
+          point(mix(a.x,b.x,q)+range(-.07,.07),mix(a.y,b.y,q)+range(-.04,.13),z+range(-.07,.06),color,range(.36,.88),range(.09,.25),.32);
+        }
+      }
+    }
+    for(let i=0;i<5;i++) branch({x:x+range(-width*.22,width*.22),y:base+height*range(.42,.79),z},range(-1.15,1.15),height*range(.13,.23),2,color,z);
+    for(let i=0;i<75;i++){
+      const xx=x+range(-width,width), yy=base+height*range(.40,1)-Math.abs(xx-x)*.17;
+      if(yy>base+height*.35) point(xx,yy,z+range(-.08,.08),color,range(.35,.86),range(.06,.20),.28);
+    }
+  }
+  function pine(x,base,z,height,width,color) {
+    line({x,y:base,z},{x,y:base+height,z},color,.43,.72,false,.15);
+    for(let k=0;k<7;k++){
+      const t=k/7, y=base+height*(.18+t*.76), half=width*(1-t*.78);
+      poly([{x:x-half,y,z},{x,y:y+height*.17,z},{x:x+half,y,z}],color,.27,.62);
+      for(let n=0;n<10;n++){
+        const u=range(-1,1), v=random();
+        point(x+u*half*v,y+v*height*.13,z+range(-.035,.035),color,range(.3,.7),range(.05,.14),.18);
+      }
+    }
+  }
+  function forestPath() {
+    const left=[
+      {x:-.24,y:-.99,z:.75},{x:-.30,y:-1.42,z:1.0},{x:-.65,y:-1.98,z:1.42},{x:-1.18,y:-2.62,z:1.9},{x:-1.92,y:-3.35,z:2.5}
+    ];
+    const right=left.map(p=>({x:-p.x,y:p.y,z:p.z}));
+    poly(left,COLORS.gold,.58,.8,true); poly(right,COLORS.gold,.58,.8,true);
+    for(let i=0;i<22;i++){
+      const t=i/21, y=mix(-1.12,-3.26,t), half=mix(.17,1.76,t), z=mix(.83,2.48,t);
+      line({x:-half,y,z},{x:half,y,z},i%3===0?COLORS.gold:COLORS.deep,.19,.48,false,.18);
+    }
+    for(let i=0;i<75;i++){
+      const t=random(), side=random()>.5?1:-1, half=mix(.16,1.9,t);
+      point(side*half*range(.88,1.08),mix(-1.13,-3.34,t),mix(.92,2.55,t),COLORS.ivory,range(.35,.78),range(.08,.28),.24);
+    }
+  }
+  function buildScene() {
+    // Distant tree line
+    for(let i=0;i<26;i++){
+      const x=-4.5+i*.36, h=range(1.35,2.6), z=-2.4+range(-.28,.25);
+      pine(x,-1.26,z,h,range(.22,.46),i%4===0?COLORS.blue:COLORS.deep);
+    }
+    // Framing trees, carefully kept clear of the mansion silhouette
+    broadTree(-3.15,-1.34,-1.25,2.8,.92,COLORS.deep);
+    broadTree(3.18,-1.34,-1.32,2.85,.96,COLORS.deep);
+    broadTree(-2.55,-1.3,-.38,2.25,.66,COLORS.forest);
+    broadTree(2.55,-1.3,-.42,2.25,.68,COLORS.forest);
+    // A few foreground branches create a natural frame
+    branch({x:-3.8,y:-.35,z:.7},.94,1.02,3,COLORS.forest,.7);
+    branch({x:3.8,y:-.28,z:.68},-.94,1.04,3,COLORS.forest,.68);
+    buildMansion();
+    forestPath();
+    // Floating vines at the outer edges
+    for(const side of [-1,1]) for(let i=0;i<7;i++){
+      const x=side*range(2.25,3.55), y=range(-1.55,.8), z=range(.55,1.1), len=range(.25,.72), pts=[];
+      for(let j=0;j<=9;j++){
+        const t=j/9; pts.push({x:x+Math.sin(t*3+i)*.075,y:y-len*t,z:z+.035*Math.sin(t*5)});
+      }
+      poly(pts,COLORS.jade,.3,.58);
+    }
+    // A slender crescent-like moon is drawn in screen space; these are background motes
+    for(let i=0;i<620;i++) stars.push({x:range(-4.8,4.8),y:range(-.15,3.8),z:range(-3.1,-2.2),r:range(.28,.8),a:range(.08,.34),phase:random()*TAU,color:random()>.76?COLORS.gold2:COLORS.moon});
+    for(let i=0;i<42;i++) fireflies.push({x:range(-3.15,3.15),y:range(-2.15,1.65),z:range(.75,2.1),r:range(.55,1.35),phase:random()*TAU,drift:range(.035,.14)});
+  }
+  buildScene();
+
+  function resize() {
+    W=window.innerWidth; H=window.innerHeight;
+    DPR=Math.min(window.devicePixelRatio||1,1.6);
+    canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
+    canvas.style.width=W+'px'; canvas.style.height=H+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    const portrait=W/H<.78;
+    unit=Math.min(W/(portrait?5.35:8.1),H/7.2);
+  }
+  window.addEventListener('resize',resize,{passive:true}); resize();
+  window.addEventListener('pointermove',e=>{
+    tx=(e.clientX/W*2-1); ty=(e.clientY/H*2-1);
+  },{passive:true});
+  function project(p,yaw,pitch) {
+    const cy=Math.cos(yaw), sy=Math.sin(yaw), cx=Math.cos(pitch), sx=Math.sin(pitch);
+    const x=p.x*cy-p.z*sy, z=p.x*sy+p.z*cy;
+    const y=p.y*cx-z*sx, zz=p.y*sx+z*cx;
+    const perspective=7.5/(7.5+zz);
+    return {x:W*.5+x*unit*perspective,y:H*.535-y*unit*perspective,z:zz,s:perspective};
+  }
+  function drawBackground() {
+    const sky=ctx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,'#040908'); sky.addColorStop(.47,'#0b1914'); sky.addColorStop(1,'#030706');
+    ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+    const halo=ctx.createRadialGradient(W*.5,H*.47,Math.min(W,H)*.045,W*.5,H*.51,Math.max(W,H)*.62);
+    halo.addColorStop(0,'rgba(43,82,61,.30)'); halo.addColorStop(.5,'rgba(19,49,37,.17)'); halo.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=halo; ctx.fillRect(0,0,W,H);
+    // Mist bank behind the forest and mansion
+    const mist=ctx.createLinearGradient(0,H*.40,0,H*.86);
+    mist.addColorStop(0,'rgba(65,105,79,0)'); mist.addColorStop(.55,'rgba(70,108,79,.075)'); mist.addColorStop(1,'rgba(12,27,19,0)');
+    ctx.fillStyle=mist; ctx.fillRect(0,H*.34,W,H*.56);
+    // Moon glow
+    const mx=W*.78, my=H*.20, mr=Math.min(W,H)*.06;
+    const moonGlow=ctx.createRadialGradient(mx,my,mr*.08,mx,my,mr*3.5);
+    moonGlow.addColorStop(0,'rgba(213,222,194,.14)'); moonGlow.addColorStop(1,'rgba(213,222,194,0)');
+    ctx.fillStyle=moonGlow; ctx.fillRect(mx-mr*4,my-mr*4,mr*8,mr*8);
+    ctx.beginPath(); ctx.arc(mx,my,mr*.58,0,TAU); ctx.fillStyle='rgba(212,221,200,.78)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(mx+mr*.24,my-mr*.15,mr*.57,0,TAU); ctx.fillStyle='#08110d'; ctx.fill();
+  }
+  function frame(now) {
+    const dt=Math.min(.04,(now-last)/1000); last=now;
+    if(!reducedMotion) time+=dt;
+    px+=(tx-px)*.035; py+=(ty-py)*.035;
+    const yaw=(reducedMotion?0:Math.sin(time*.16)*.055)+px*.105;
+    const pitch=(reducedMotion?0:Math.sin(time*.13+.5)*.023)+py*.05;
+    drawBackground();
+    // Starlight behind the scene
+    for(const s of stars){
+      const q=project(s,yaw*.35,pitch*.25);
+      const tw=reducedMotion?1:.72+.28*Math.sin(time*.8+s.phase);
+      ctx.globalAlpha=s.a*tw; ctx.fillStyle=s.color;
+      ctx.beginPath(); ctx.arc(q.x,q.y,Math.max(.35,s.r*unit*.006*q.s),0,TAU); ctx.fill();
+    }
+    // Draw the architectural and botanical filaments
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    for(const item of strokes){
+      const pts=item.pts;
+      if(pts.length<2) continue;
+      ctx.beginPath();
+      for(let i=0;i<pts.length;i++){
+        const q=project(pts[i],yaw,pitch);
+        if(i===0) ctx.moveTo(q.x,q.y); else ctx.lineTo(q.x,q.y);
+      }
+      if(item.glow){
+        ctx.globalAlpha=item.alpha*.19; ctx.strokeStyle=item.color; ctx.lineWidth=item.width+2.2;
+        ctx.shadowBlur=8; ctx.shadowColor=item.color; ctx.stroke(); ctx.shadowBlur=0;
+      }
+      ctx.globalAlpha=item.alpha*(reducedMotion?1:.91+.09*Math.sin(time*.7+pts.length));
+      ctx.strokeStyle=item.color; ctx.lineWidth=item.width; ctx.stroke();
+    }
+    // The points are the fine luminous structure of the drawing
+    for(const p of nodes){
+      const q=project(p,yaw,pitch);
+      const tw=reducedMotion?1:1+p.tw*Math.sin(time*1.4+p.phase);
+      const rad=Math.max(.32,p.r*unit*.006*q.s*tw);
+      ctx.globalAlpha=clamp(p.a*(reducedMotion?1:.87+.13*Math.sin(time*.55+p.phase)),0,1);
+      ctx.fillStyle=p.color;
+      if(p.glow){ctx.shadowBlur=5;ctx.shadowColor=p.color;}
+      ctx.beginPath(); ctx.arc(q.x,q.y,rad,0,TAU); ctx.fill();
+      if(p.glow) ctx.shadowBlur=0;
+    }
+    // Drifting fireflies in the foreground
+    for(const f of fireflies){
+      const q=project({x:f.x+Math.sin(time*.38+f.phase)*f.drift,y:f.y+Math.cos(time*.3+f.phase)*f.drift,z:f.z},yaw,pitch);
+      const pulse=reducedMotion?.68:(.3+.7*(.5+.5*Math.sin(time*1.55+f.phase)));
+      const r=Math.max(.7,f.r*unit*.014*q.s);
+      ctx.globalAlpha=.11*pulse; ctx.fillStyle=COLORS.warm; ctx.shadowBlur=15; ctx.shadowColor=COLORS.warm;
+      ctx.beginPath(); ctx.arc(q.x,q.y,r*3.3,0,TAU); ctx.fill();
+      ctx.globalAlpha=.8*pulse; ctx.shadowBlur=0; ctx.beginPath(); ctx.arc(q.x,q.y,r,0,TAU); ctx.fill();
+    }
+    ctx.globalAlpha=1; ctx.shadowBlur=0;
+    requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange',()=>{last=performance.now();});
+  requestAnimationFrame(frame);
+
+  // G.E.M. official upload. The player is only created after a visitor asks to hear it.
+  const musicButton=document.getElementById('musicButton');
+  const panel=document.getElementById('playerPanel');
+  const mount=document.getElementById('youtubeMount');
+  const closeButton=document.getElementById('closePlayer');
+  const videoId='SJHWJvOmpFY';
+  function openPlayer(){
+    if(!mount.querySelector('iframe')){
+      const iframe=document.createElement('iframe');
+      iframe.id='youtube-frame';
+      iframe.title='G.E.M. — 桃花諾 (Official Audio)';
+      iframe.src='https://www.youtube-nocookie.com/embed/'+videoId+'?autoplay=1&playsinline=1&controls=1&rel=0&modestbranding=1';
+      iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+      iframe.referrerPolicy='strict-origin-when-cross-origin';
+      iframe.allowFullscreen=true;
+      mount.appendChild(iframe);
+    }
+    panel.classList.add('open'); panel.setAttribute('aria-hidden','false');
+    musicButton.setAttribute('aria-expanded','true');
+  }
+  function closePlayer(){
+    panel.classList.remove('open'); panel.setAttribute('aria-hidden','true');
+    musicButton.setAttribute('aria-expanded','false');
+    // Removing the iframe stops playback immediately.
+    mount.replaceChildren();
+  }
+  musicButton.addEventListener('click',()=>{
+    if(panel.classList.contains('open')) closePlayer(); else openPlayer();
+  });
+  closeButton.addEventListener('click',closePlayer);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape' && panel.classList.contains('open')) closePlayer();});
+})();
+</script>
+</body>
+</html>
